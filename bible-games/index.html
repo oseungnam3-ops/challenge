@@ -223,6 +223,12 @@
         padding:8px 10px; font-size:14px; font-weight:600; background:var(--bg); color:var(--ink);
       }
       .room-join-url{ word-break:break-all; margin-top:6px; }
+      .room-url-under-qr{
+        margin:12px auto 0; max-width:280px; background:var(--bg);
+        border:2px dashed var(--line); border-radius:12px; padding:8px 10px;
+      }
+      .room-url-under-qr-label{ font-size:12px; font-weight:800; color:var(--sub); margin-bottom:4px; }
+      #room-join-url-qr{ word-break:break-all; font-size:13.5px; font-weight:800; color:var(--accent); user-select:all; }
       .room-counts{ display:flex; flex-direction:column; gap:6px; }
       .room-count-row{ display:flex; align-items:center; gap:8px; font-weight:800; font-size:14.5px; }
       .room-count-row .cnt{ margin-left:auto; font-variant-numeric:tabular-nums; }
@@ -311,6 +317,10 @@
               <div class="room-qr-box">
                 <canvas id="room-qr" width="252" height="252"></canvas>
                 <div class="room-code">방 번호 <strong id="room-code-text">0000</strong></div>
+                <div class="room-url-under-qr">
+                  <div class="room-url-under-qr-label">📱 QR이 안 되면 이 주소로 접속하세요</div>
+                  <div id="room-join-url-qr"></div>
+                </div>
               </div>
               <div class="room-info">
                 <div class="set-label">🔗 접속 주소 (QR이 가리키는 주소)</div>
@@ -5781,6 +5791,16 @@ var qrcode = function() {
       var SUPABASE_URL = "https://qfpbdvkwshslsikavydt.supabase.co";
       var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFmcGJkdmt3c2hzbHNpa2F2eWR0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1NjQ2ODYsImV4cCI6MjEwOTE0MDY4Nn0.5el84RbMzKdsD4dFsREpqrz5AXAgrhvop9PGp7qbcCE";
       var DEFAULT_JOIN_BASE = "https://oseungnam3-ops.github.io/challenge/bible-games/";
+      /* 참가 주소 기본값: 호스트가 앱을 연 현재 페이지 주소 (어느 주소로 열든 QR이 그 주소를 가리키게).
+         file:// 로 열었을 때만 폰 접속이 가능한 공개 주소를 기본값으로 사용. */
+      function pageJoinBase() {
+        try {
+          if (window.location && /^https?:$/.test(window.location.protocol)) {
+            return window.location.origin + window.location.pathname;
+          }
+        } catch (e) {}
+        return DEFAULT_JOIN_BASE;
+      }
 
       var sbClient = null;
       function getClient() {
@@ -5935,7 +5955,7 @@ var qrcode = function() {
       }
 
       function currentJoinUrl() {
-        var base = ($("room-url-base").value || "").trim() || DEFAULT_JOIN_BASE;
+        var base = ($("room-url-base").value || "").trim() || pageJoinBase();
         var sep = base.indexOf("?") >= 0 ? "&" : "?";
         return base + sep + "room=" + (hostRoom ? hostRoom.code : "0000");
       }
@@ -5944,6 +5964,8 @@ var qrcode = function() {
         if (!hostRoom) return;
         var url = currentJoinUrl();
         $("room-join-url").textContent = url;
+        var underQr = $("room-join-url-qr");
+        if (underQr) underQr.textContent = url;
         var canvas = $("room-qr");
         var ctx = canvas.getContext("2d");
         try {
@@ -5998,7 +6020,7 @@ var qrcode = function() {
             $("room-create-box").style.display = "none";
             $("room-live-box").style.display = "";
             $("room-code-text").textContent = code;
-            if (!$("room-url-base").value) $("room-url-base").value = DEFAULT_JOIN_BASE;
+            if (!$("room-url-base").value) $("room-url-base").value = pageJoinBase();
             drawQr();
             renderRoomCounts();
             sendStateNow();
@@ -6027,6 +6049,7 @@ var qrcode = function() {
 
       function initHostPanel() {
         wrapTransitions();
+        if (!$("room-url-base").value) $("room-url-base").value = pageJoinBase();
         $("btn-create-room").addEventListener("click", createRoom);
         $("btn-close-room").addEventListener("click", closeRoom);
         $("room-url-base").addEventListener("input", drawQr);
