@@ -430,7 +430,7 @@
         { id: "david",   emoji: "🪨", name: "다윗과 골리앗",      verse: "사무엘상 17:45",  playable: true,  desc: "물매 돌을 던져 거인 골리앗을 쓰러뜨려요. 연타할수록 돌이 날아가요!" },
         { id: "jericho", emoji: "🧱", name: "여리고 성 무너뜨리기", verse: "여호수아 6:20",   playable: true,  desc: "함성과 함께 성벽을 무너뜨려요. 블록이 와르르 무너지는 게 보여요." },
         { id: "sea",     emoji: "🌊", name: "홍해를 건너라",      verse: "출애굽기 14:21",  playable: true,  desc: "갈라진 바다 사이를 달려요. 큰 파도 이벤트를 조심하세요!" },
-        { id: "daniel",  emoji: "🦁", name: "사자굴의 다니엘",    verse: "다니엘 6:22",    playable: true,  desc: "사자들이 둘러싼 굴에서 안전도를 지켜요. 멈추면 사자가 다가와요!" },
+        { id: "daniel",  emoji: "🦁", name: "사자굴의 다니엘",    verse: "다니엘 6:22",    playable: true,  desc: "다니엘이 기도하면 사자가 물러나요! 멈추면 사자가 다가오고, 닿으면 기도가 잠시 막혀요." },
         { id: "basket",  emoji: "🧺", name: "오병이어 바구니",    verse: "요한복음 6:11",   playable: true,  desc: "물고기와 떡을 바구니에 가득 담아요. 누가 더 많이 모으나 대결!" },
         { id: "noah",    emoji: "🚢", name: "노아의 방주 짓기",   verse: "창세기 6:14",    playable: true, desc: "연타할 때마다 방주 목재가 쌓여요. 방주를 가장 먼저 완성하는 팀이 이겨요!" },
         { id: "carmel",  emoji: "🔥", name: "갈멜산의 불",        verse: "열왕기상 18:38",  playable: true, desc: "연타할수록 제단의 불꽃이 커져요. 하늘의 불을 가장 크게 피우는 팀이 이겨요!" },
@@ -1084,9 +1084,20 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
         var scene = baseScene(isSea ? 0xaee3ff : 0xbfe9ff);
         var n = teams.length;
         var START_X = -9.5, END_X = 9.5;
+        var pathHalf = n * 2.05 / 2 + 1.2;
+        var RIDGE_Y = isSea ? 0.18 : 0;
         if (isSea) {
-          groundPlane(scene, 70, 60, 0x3f8fd2, 0, -1.4, 0);          /* 바다 바닥 */
-          groundPlane(scene, 46, n * 2.05 + 2.4, 0xf2d492, 0, 0, 0); /* 마른 땅 길 */
+          groundPlane(scene, 70, 60, 0x2f6fb4, 0, -1.4, 0);          /* 바다 바닥 */
+          /* 마른 땅 길: 물보다 높이 솟은 모래 능선 — 캐릭터는 이 길 위에서만 달림 (발 닿는 면 y=0.18) */
+          var ridge = new THREE.Mesh(new THREE.BoxGeometry(46, 0.36, pathHalf * 2), stdMat(0xf2d492, { roughness: 1 }));
+          ridge.position.set(0, 0, 0);
+          scene.add(ridge);
+          /* 젖은 모래 가장자리 띠 */
+          [-1, 1].forEach(function (s) {
+            var wet = new THREE.Mesh(new THREE.BoxGeometry(46, 0.37, 0.55), stdMat(0xdcbc72, { roughness: 1 }));
+            wet.position.set(0, 0, s * (pathHalf - 0.28));
+            scene.add(wet);
+          });
         } else {
           groundPlane(scene, 70, 60, 0xf7e3ac, 0, -0.02, 0);         /* 모래사장 */
           groundPlane(scene, 70, 9, 0x54b6e8, 0, 0.01, -13.5);       /* 바다 */
@@ -1099,7 +1110,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
             stdMat(TEAM_COLORS[i].hex, { roughness: 1, transparent: true, opacity: 0.30 })
           );
           lane.rotation.x = -Math.PI / 2;
-          lane.position.set(0, 0.02, LANE_Z(i, n));
+          lane.position.set(0, isSea ? 0.196 : 0.02, LANE_Z(i, n));
           scene.add(lane);
         }
         /* 결승선 (체커) */
@@ -1107,7 +1118,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
           for (var c = 0; c < 2; c++) {
             var sq = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.85),
               stdMat((r + c) % 2 ? 0x333333 : 0xffffff));
-            sq.position.set(END_X + c * 0.44 - 0.2, 0.03, -((n - 1) / 2) * 2.05 - 1.02 + r * (n * 2.05 + 0.6) / 8);
+            sq.position.set(END_X + c * 0.44 - 0.2, isSea ? 0.20 : 0.03, -((n - 1) / 2) * 2.05 - 1.02 + r * (n * 2.05 + 0.6) / 8);
             scene.add(sq);
           }
         }
@@ -1117,25 +1128,41 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
         banner.position.set(END_X, 3.35, 0); scene.add(banner);
 
         var walls = [];
+        var wallFoams = [];
+        var moses = null;
         if (isSea) {
-          /* 갈라진 물벽 + 거품 */
+          /* 갈라진 물벽: 마른 길 양옆에 높게 솟은 물의 벽 + 물마루 거품 + 발치 거품 띠 */
           [-1, 1].forEach(function (s) {
-            var wz = s * (n * 2.05 / 2 + 1.7);
-            var wall = new THREE.Mesh(new THREE.BoxGeometry(46, 4.6, 1.6),
-              stdMat(0x2f7fd0, { transparent: true, opacity: 0.78, roughness: 0.25 }));
-            wall.position.set(0, 1.5, wz);
+            var wz = s * (pathHalf + 0.95);
+            /* 카메라 쪽(s>0) 물벽은 아주 옅게: 캐릭터와 마른 길이 물속에 있는 것처럼 보이지 않게 */
+            var wall = new THREE.Mesh(new THREE.BoxGeometry(46, 5.2, 1.6),
+              stdMat(0x2f7fd0, { transparent: true, opacity: s > 0 ? 0.15 : 0.82, roughness: 0.18 }));
+            wall.position.set(0, 2.3, wz);
+            wall.userData = { baseZ: wz, baseY: 2.3, side: s };
             scene.add(wall);
             walls.push(wall);
-            for (var f = 0; f < 16; f++) {
-              var foam = ball(0.32 + Math.random() * 0.2, 0xffffff);
-              foam.position.set(-16 + f * 2.1 + Math.random(), 3.85, wz + (Math.random() - 0.5) * 0.7);
+            /* 물마루 거품 (먼 쪽 물벽에만) */
+            for (var f = 0; f < (s < 0 ? 16 : 0); f++) {
+              var foam = ball(0.30 + Math.random() * 0.22, 0xffffff);
+              foam.position.set(-16 + f * 2.1 + Math.random(), 5.0, wz + (Math.random() - 0.5) * 0.7);
+              foam.userData = { by: 5.0, ph: Math.random() * 6.28 };
               scene.add(foam);
+              wallFoams.push(foam);
             }
+            /* 물벽 발치 거품 띠 (물과 마른 길이 만나는 경계) */
+            var foot = new THREE.Mesh(new THREE.BoxGeometry(46, 0.14, 0.5),
+              stdMat(0xffffff, { transparent: true, opacity: 0.85, roughness: 1 }));
+            foot.position.set(0, 0.22, s * (pathHalf + 0.08));
+            scene.add(foot);
           });
-          var ark = makeArk(0.85);
-          ark.position.set(-14.5, 0.4, -9.5);
-          ark.rotation.y = 0.5;
-          scene.add(ark);
+          /* 모세: 길 시작 지점 가장자리 바위 위에서 지팡이를 높이 들고 바다를 가른 채 서 있음 */
+          var rockM = cyl(0.62, 0.8, 0.24, 0x8d8578, 10);
+          rockM.position.set(START_X - 0.4, 0.30, -(pathHalf - 0.55));
+          scene.add(rockM);
+          moses = makeChibi({ skin: SKIN_TONES[1], hairColor: 0xf2f2f2, hairStyle: 1, outfit: 0xd9c9a8, prop: "staff" });
+          moses.group.position.set(START_X - 0.4, 0.42, -(pathHalf - 0.55));
+          moses.group.rotation.y = 0.85;
+          scene.add(moses.group);
         } else {
           scene.add(makePalm(-11.5, -6.4, 1.15));
           scene.add(makePalm(11.8, -6.0, 0.95));
@@ -1148,15 +1175,15 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
 
         var chars = [];
         for (var k = 0; k < n; k++) {
-          var ch = teamChar(k, gameId === "sea" && k === 0 ? "staff" : null);
-          if (gameId === "sea" && k === 0) ch.armRBase = 0;
-          ch.group.position.set(START_X, 0, LANE_Z(k, n));
+          var ch = teamChar(k, null);
+          if (isSea) ch.baseY = RIDGE_Y;   /* 홍해: 마른 땅 능선 위에서 달림 (물에 잠기지 않음) */
+          ch.group.position.set(START_X, isSea ? RIDGE_Y : 0, LANE_Z(k, n));
           ch.group.rotation.y = Math.PI / 2 - 0.42; /* 달리는 방향 + 얼굴이 살짝 보이게 */
           scene.add(ch.group);
           chars.push(ch);
         }
         return {
-          camPos: [0, 7.4, 14.5], camLook: [0, 0.6, 0],
+          camPos: isSea ? [0, 8.8, 13.6] : [0, 7.4, 14.5], camLook: [0, 0.6, 0],
           scene: scene,
           onTap: function () {},
           update: function (dt, t, G) {
@@ -1166,8 +1193,21 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
               animateChar(ch, t + i * 0.7, G.glow[i], i * 1.3);
             }
             for (var w = 0; w < walls.length; w++) {
-              walls[w].position.y = 1.5 + Math.sin(t * 1.6 + w * 2) * 0.13;
-              walls[w].scale.y = 1 + Math.sin(t * 2.2 + w) * 0.03 + (G.waveFx || 0) * 0.25;
+              var wl = walls[w];
+              wl.position.y = wl.userData.baseY + Math.sin(t * 1.6 + w * 2) * 0.13;
+              wl.scale.y = 1 + Math.sin(t * 2.2 + w) * 0.03 + (G.waveFx || 0) * 0.18;
+              /* 큰 파도 이벤트: 물벽이 길 쪽으로 출렁이며 다가와 통로가 좁아 보임 (캐릭터는 물에 닿지 않음) */
+              wl.position.z = wl.userData.baseZ - wl.userData.side * (G.waveFx || 0) * 0.35;
+            }
+            for (var f2 = 0; f2 < wallFoams.length; f2++) {
+              var fm = wallFoams[f2];
+              fm.position.y = fm.userData.by + Math.sin(t * 2.4 + fm.userData.ph) * 0.14 + (G.waveFx || 0) * 0.3;
+            }
+            if (moses) {
+              var msway = Math.sin(t * 1.3) * 0.05;
+              moses.armR.rotation.x = -2.75 + msway;   /* 지팡이를 높이 든 자세 유지 */
+              moses.armL.rotation.x = -2.30 + msway;
+              moses.head.rotation.x = -0.12;
             }
           }
         };
@@ -1351,7 +1391,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
         };
       }
 
-      /* ---------- 5. 사자굴의 다니엘 ---------- */
+      /* ---------- 5. 사자굴의 다니엘 (기도로 사자를 물리치기) ---------- */
       function buildDaniel(teams) {
         var scene = baseScene(0x2c3550);
         scene.fog = new THREE.Fog(0x2c3550, 26, 55);
@@ -1369,44 +1409,139 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
           rock.position.set(-16 + rb * 2.9 + Math.random(), 0.1, -6.5 - Math.random() * 2);
           scene.add(rock);
         }
+        var DAN_Z = 0.9;        /* 다니엘 위치 z (도망가지 않고 제자리에서 기도) */
+        var DIST_MAX = 4.6;     /* 사자가 물러날 수 있는 최대 거리 */
         var spacing = Math.min(5.6, 33 / n);
         var units = [];
+        var lastT = 0;
         for (var i = 0; i < n; i++) {
           var x = (i - (n - 1) / 2) * spacing;
+          /* 기도 자리 (팀 색 둥근 매트) */
+          var mat = cyl(0.66, 0.72, 0.09, TEAM_COLORS[i].hex, 22);
+          mat.position.set(x, 0.045, DAN_Z);
+          scene.add(mat);
+          /* 기도가 막혔을 때 표시되는 붉은 링 */
+          var blockRing = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.045, 8, 32),
+            new THREE.MeshBasicMaterial({ color: 0xff5a4d, transparent: true, opacity: 0 }));
+          blockRing.rotation.x = Math.PI / 2;
+          blockRing.position.set(x, 0.1, DAN_Z);
+          scene.add(blockRing);
+          /* 다니엘: 무릎 꿇고 기도 (포즈는 update에서 매 프레임 고정) */
           var dan = teamChar(i, "beard");
-          dan.group.position.set(x, 0, 0.6);
+          dan.group.position.set(x, -0.15, DAN_Z);
           scene.add(dan.group);
-          var lions = [];
-          [-1, 1].forEach(function (s) {
-            var li = makeLion();
-            li.group.position.set(x + s * 2.2, 0, -1.4);
-            li.group.rotation.y = s > 0 ? -Math.PI / 2 - 0.5 : Math.PI / 2 + 0.5;
-            li.group.scale.setScalar(0.92);
-            scene.add(li.group);
-            lions.push({ lion: li, side: s, ang: s * 0.9 });
+          /* 기도의 빛: 머리 위 헤일로 + 하늘에서 내리는 빛기둥 */
+          var halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 8, 28),
+            new THREE.MeshBasicMaterial({ color: 0xffd968, transparent: true, opacity: 0.3 }));
+          halo.rotation.x = Math.PI / 2 - 0.35;
+          halo.position.set(x, 2.02, DAN_Z);
+          scene.add(halo);
+          var cone = new THREE.Mesh(new THREE.ConeGeometry(1.2, 3.8, 24, 1, true),
+            new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+          cone.position.set(x, 2.25, DAN_Z);
+          scene.add(cone);
+          /* 사자: 다니엘 뒤쪽 어둠에서 천천히 다가옴 */
+          var lion = makeLion();
+          lion.group.scale.setScalar(1.08);
+          scene.add(lion.group);
+          units.push({
+            dan: dan, lion: lion, x: x, dist: 3.1,
+            flinchT: -9, touchT: -9, graceUntil: -1, downAmt: 0,
+            halo: halo, cone: cone, blockRing: blockRing
           });
-          units.push({ dan: dan, lions: lions, x: x });
         }
         return {
           camPos: [0, 6.4, 14.5], camLook: [0, 0.8, -0.5],
           scene: scene,
-          onTap: function () {},
+          debugDist: function (i) { return units[i] ? units[i].dist : null; },
+          onTap: function (i, G) {
+            var u = units[i];
+            if (!u) return;
+            if (lastT < (G.blocked[i] || 0)) return;  /* 기도가 막힌 동안은 사자도 밀리지 않음 */
+            if (G.progress[i] >= 100) return;
+            u.dist = Math.min(DIST_MAX, u.dist + 0.5); /* 기도의 힘으로 사자가 뒤로 물러남 */
+            u.flinchT = lastT;
+          },
           update: function (dt, t, G) {
+            lastT = t;
+            var anyWin = false;
+            for (var k = 0; k < n; k++) if (G.progress[k] >= 100) anyWin = true;
+            var active = G.timeLeft < G.seconds && G.timeLeft > 0 && !anyWin;
+            var speed = 0.13 + 0.30 * (1 - G.timeLeft / G.seconds); /* 시간이 갈수록 사자가 조금씩 빨라짐 */
             for (var i = 0; i < n; i++) {
               var u = units[i];
-              var safety = G.progress[i] / 100;
-              animateChar(u.dan, t + i, 0.15 + G.glow[i] * 0.6, i * 1.4);
-              for (var j = 0; j < u.lions.length; j++) {
-                var L = u.lions[j];
-                L.ang += dt * 0.25 * L.side;
-                var radius = lerp(1.35, 3.1, safety);
-                var lx = u.x + Math.sin(L.ang) * radius;
-                var lz = 0.4 - Math.abs(Math.cos(L.ang)) * radius * 0.72 - 0.6;
-                L.lion.group.position.x = lx;
-                L.lion.group.position.z = lz;
-                L.lion.group.rotation.y = Math.atan2(u.x - lx, 0.6 - lz) + Math.PI / 2 + Math.PI;
-                animateLion(L.lion, t + j * 2 + i, 1 - safety);
+              var p = G.progress[i];
+              var blocked = t < (G.blocked[i] || 0);
+              var won = p >= 100;
+
+              /* --- 사자 접근: 연타(기도)를 멈추면 다시 다가옴 --- */
+              if (active && !won && t >= u.graceUntil) {
+                u.dist -= speed * dt;
+                if (u.dist <= 0.02) {
+                  /* 사자가 닿음: 기도 막힘 2초 + 진행도 소폭 하락, 사자는 조금 물러남 */
+                  u.dist = 1.5;
+                  u.touchT = t;
+                  u.graceUntil = t + 1.2;
+                  G.blocked[i] = t + 2;
+                  G.progress[i] = Math.max(0, G.progress[i] - 6);
+                  showEventBanner("🦁 사자가 " + G.names[i] + "에게 닿았어요! 기도가 잠시 막혀요!");
+                  sndEvent();
+                  updateHud();
+                }
               }
+              var lionX = u.x + 0.55;
+              var lionZ = DAN_Z - u.dist;
+              u.lion.group.position.x = lionX;
+              u.lion.group.position.z = lionZ;
+              /* 사자 얼굴이 다니엘을 향하게 */
+              u.lion.group.rotation.y = Math.atan2(-(DAN_Z - lionZ), u.x - lionX);
+              /* 승리하면 사자가 얌전히 엎드리고, 아니면 animateLion의 바운스를 유지 */
+              u.downAmt = won ? Math.min(1, u.downAmt + dt * 2) : Math.max(0, u.downAmt - dt * 2);
+              var excite = (u.dist < 1.2 && !won) ? 1 : 0.45;
+              animateLion(u.lion, t + i * 2, won ? 0.1 : excite);
+              var hop = u.lion.group.position.y;
+              u.lion.group.position.y = hop * (1 - u.downAmt) - 0.13 * u.downAmt;
+              u.lion.group.rotation.x = 0.10 * u.downAmt;
+              /* 연타(기도)에 밀린 사자 움찔: 고개를 흔들며 물러남 */
+              var fAge = t - u.flinchT;
+              if (fAge < 0.3 && !won) {
+                u.lion.head.rotation.y += Math.sin(fAge * 55) * 0.38 * (1 - fAge / 0.3);
+                u.lion.head.rotation.z = Math.sin(fAge * 55) * 0.10 * (1 - fAge / 0.3);
+              }
+              if (won) u.lion.head.rotation.z = 0.38; /* 이긴 뒤엔 고개를 숙이고 얌전히 */
+
+              /* --- 다니엘 기도 포즈 (도망가지 않음: 무릎 꿇고 두 손 모아 기도) --- */
+              var d = u.dan;
+              var sway = Math.sin(t * 1.8 + i * 1.3);
+              d.legL.rotation.x = 1.9; d.legR.rotation.x = 1.9;   /* 다리를 뒤로 접어 무릎 꿇기 */
+              d.legL.rotation.z = -0.15; d.legR.rotation.z = 0.15;
+              d.group.position.y = -0.15 + sway * 0.012;
+              var pray = -1.12 + sway * 0.05 - G.glow[i] * 0.14;   /* 두 손 모아 위로 들기 */
+              d.armL.rotation.x = pray; d.armR.rotation.x = pray;
+              d.armL.rotation.z = 0.52; d.armR.rotation.z = -0.52;
+              d.body.rotation.x = 0.10;
+              d.head.rotation.x = 0.36 + sway * 0.02;              /* 고개 숙여 기도 */
+              d.head.rotation.y = 0;
+              var tAge = t - u.touchT;
+              if (tAge < 0.45) {                                    /* 사자에게 닿았을 때 움찔 */
+                var wob = Math.sin(tAge * 45) * 0.05 * (1 - tAge / 0.45);
+                d.group.rotation.z = wob;
+                d.head.rotation.y = wob * 2.4;
+              } else {
+                d.group.rotation.z = 0;
+              }
+
+              /* --- 기도의 빛 연출 --- */
+              var glow = G.glow[i];
+              u.halo.rotation.z = t * 1.4 + i;
+              u.halo.material.opacity = won ? 0.95 : 0.25 + glow * 0.7;
+              var hs = won ? 1.3 : 1 + glow * 0.3;
+              u.halo.scale.set(hs, hs, 1);
+              var coneTarget = won ? 0.42 : clamp((p - 55) / 45, 0, 1) * 0.30 + glow * 0.10;
+              u.cone.material.opacity += (coneTarget - u.cone.material.opacity) * Math.min(1, dt * 6);
+              /* 막힘 링 */
+              u.blockRing.material.opacity = blocked ? 0.35 + 0.25 * Math.sin(t * 10)
+                : Math.max(0, u.blockRing.material.opacity - dt * 2);
             }
           }
         };
@@ -2848,7 +2983,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
           var val;
           if (currentGame.id === "basket") val = Math.floor(G.counts[i]) + "개 · " + p + "%";
           else if (currentGame.id === "david") val = "HP " + (100 - p) + "%";
-          else if (currentGame.id === "daniel") val = "안전도 " + p + "%";
+          else if (currentGame.id === "daniel") val = "기도 " + p + "%";
           else if (currentGame.id === "net153") val = Math.floor(G.counts[i]) + "마리 · " + p + "%";
           else if (currentGame.id === "manna") val = Math.floor(G.counts[i]) + "개 · " + p + "%";
           else if (currentGame.id === "moses") val = "손 높이 " + p + "%";
@@ -2883,7 +3018,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
           progress: [], counts: [], glow: [],
           timeLeft: settings.seconds,
           nextEventIn: 5 + Math.random() * 3.5,
-          boostUntil: -1, slowTeam: -1, slowUntil: -1, waveFx: 0,
+          boostUntil: -1, slowTeam: -1, slowUntil: -1, waveFx: 0, blocked: [],
           basketTarget: settings.seconds * 3,
           shared: 0, contrib: [], tapTimes: [], beatFlash: [],
           bonusUntil: -1, nextBonusAt: 2.5, stormUntil: -1, nextStormAt: 6.5
@@ -2896,6 +3031,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
           G.progress.push(game.id === "daniel" ? 45 : game.id === "moses" ? 50 : game.id === "paul" ? 40 : 0);
           G.counts.push(0);
           G.glow.push(0);
+          G.blocked.push(0);
           G.contrib.push(0);
           G.tapTimes.push([]);
           G.beatFlash.push(-9);
@@ -3070,7 +3206,14 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
           G.progress[i] = clamp((G.counts[i] / G.basketTarget) * 100, 0, 100);
           G.glow[i] = 1;
           if (Math.floor(G.counts[i]) > before && world) world.onTap(i, G);
-        } else if (currentGame.id === "daniel" || currentGame.id === "moses") {
+        } else if (currentGame.id === "daniel") {
+          /* 사자에게 닿아 기도가 막힌 동안(blocked)은 연타 무효 */
+          if (now >= (G.blocked[i] || 0)) {
+            G.progress[i] = clamp(G.progress[i] + TAP * 1.5 * mult, 0, 100);
+            G.glow[i] = 1;
+          }
+          if (world) world.onTap(i, G);
+        } else if (currentGame.id === "moses") {
           G.progress[i] = clamp(G.progress[i] + TAP * 1.5 * mult, 0, 100);
           G.glow[i] = 1;
           if (world) world.onTap(i, G);
@@ -3202,7 +3345,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
         david: "물매 돌이 명중! 거인 골리앗이 쿵 쓰러졌어요. 하나님을 믿는 용기가 이겼어요! 💪",
         jericho: "와르르! 여리고 성벽이 무너졌어요. 순종과 함성의 승리예요! 🎺",
         sea: "홍해를 무사히 건넜어요! 하나님께서 길을 열어 주셨어요. 🙌",
-        daniel: "사자굴에서도 안전하게 지켜냈어요. 기도하는 다니엘처럼 하나님만 믿어요! 🦁",
+        daniel: "기도가 하늘에 닿았어요! 사자들이 얌전히 물러났어요. 하나님은 기도를 들으세요! 🙏",
         basket: "바구니가 가득! 오천 명을 먹이신 예수님의 사랑을 나눴어요. 🐟🍞",
         noah: "방주 완성! 노아의 순종으로 온 가족과 동물들이 구원받았어요. 🌈",
         carmel: "하늘에서 불이 내렸어요! 여호와 그는 하나님이시로다! 🔥",
