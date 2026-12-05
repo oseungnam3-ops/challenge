@@ -229,6 +229,10 @@
       }
       .room-url-under-qr-label{ font-size:12px; font-weight:800; color:var(--sub); margin-bottom:4px; }
       #room-join-url-qr{ word-break:break-all; font-size:13.5px; font-weight:800; color:var(--accent); user-select:all; }
+      .room-conn-status{
+        font-weight:800; font-size:14.5px; line-height:1.45; margin-bottom:12px;
+        background:var(--bg); border:2px dashed var(--line); border-radius:12px; padding:8px 10px;
+      }
       .room-counts{ display:flex; flex-direction:column; gap:6px; }
       .room-count-row{ display:flex; align-items:center; gap:8px; font-weight:800; font-size:14.5px; }
       .room-count-row .cnt{ margin-left:auto; font-variant-numeric:tabular-nums; }
@@ -327,6 +331,7 @@
                 </div>
               </div>
               <div class="room-info">
+                <div class="room-conn-status" id="room-conn-status" role="status">⏳ 연결 중… 연결되면 폰에서 바로 들어올 수 있어요</div>
                 <div class="set-label">🔗 접속 주소 (QR이 가리키는 주소)</div>
                 <input type="text" id="room-url-base" aria-label="참가 주소" />
                 <div class="hint room-join-url" id="room-join-url"></div>
@@ -6014,26 +6019,34 @@ var qrcode = function() {
         channel.on("broadcast", { event: "heartbeat" }, function (msg) { onParticipantSeen(msg.payload); });
         channel.on("broadcast", { event: "tap" }, function (msg) { onRemoteTap(msg.payload); });
 
-        $("room-status").textContent = "연결 중…";
+        /* QR은 구독 완료를 기다리지 않고 즉시 표시한다 (연결은 백그라운드로 진행) */
+        $("room-status").textContent = "";
         $("btn-create-room").disabled = true;
+        $("room-create-box").style.display = "none";
+        $("room-live-box").style.display = "";
+        $("room-code-text").textContent = code;
+        if (!$("room-url-base").value) $("room-url-base").value = pageJoinBase();
+        setRoomConnStatus("⏳ 연결 중… 연결되면 폰에서 바로 들어올 수 있어요");
+        drawQr();
+        renderRoomCounts();
         channel.subscribe(function (status) {
           if (hostRoom !== room) return;
           if (status === "SUBSCRIBED") {
             room.subscribed = true;
-            $("room-status").textContent = "";
-            $("room-create-box").style.display = "none";
-            $("room-live-box").style.display = "";
-            $("room-code-text").textContent = code;
-            if (!$("room-url-base").value) $("room-url-base").value = pageJoinBase();
-            drawQr();
-            renderRoomCounts();
+            setRoomConnStatus("✅ 연결됐어요! 폰으로 QR을 찍어 들어오세요");
             sendStateNow();
             if (!room.stateTimer) room.stateTimer = setInterval(sendStateNow, 300);
             if (!room.pruneTimer) room.pruneTimer = setInterval(pruneParticipants, 5000);
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            $("room-status").textContent = "연결에 문제가 생겼어요. 방을 닫고 다시 만들어 보세요.";
+            /* QR은 그대로 유지하고 상태만 알린다 */
+            setRoomConnStatus("⚠️ 연결이 불안정해요. 방을 닫고 다시 만들어 보세요");
           }
         });
+      }
+
+      function setRoomConnStatus(text) {
+        var el = $("room-conn-status");
+        if (el) el.textContent = text;
       }
 
       function closeRoom() {
@@ -6049,6 +6062,7 @@ var qrcode = function() {
         $("room-create-box").style.display = "";
         $("btn-create-room").disabled = false;
         $("room-status").textContent = "";
+        setRoomConnStatus("⏳ 연결 중… 연결되면 폰에서 바로 들어올 수 있어요");
       }
 
       function initHostPanel() {
